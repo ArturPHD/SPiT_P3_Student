@@ -149,7 +149,8 @@ def main():
         if not active:
             break
         started = time.monotonic()
-        totals = {phase: {key: [0., 0.] for key in keys} for phase in ('train', 'val')}
+        totals = {phase: {key: [torch.zeros((), device=device), torch.zeros((), device=device)]
+                          for key in keys} for phase in ('train', 'val')}
         examples = {'train': 0, 'val': 0}
         for phase, loader, limit in [('train', train_loader, args.max_train_batches), ('val', val_loader, args.max_val_batches)]:
             for key in active:
@@ -171,15 +172,15 @@ def main():
                         if phase == 'train':
                             optimizers[key].zero_grad(set_to_none=True)
                             loss.backward(); optimizers[key].step()
-                    totals[phase][key][0] += float(numerator.detach())
-                    totals[phase][key][1] += float(denominator)
+                    totals[phase][key][0] += numerator.detach()
+                    totals[phase][key][1] += denominator.detach()
                 examples[phase] += image.shape[0]
         metrics = {'epoch': epoch + 1, 'examples': examples, 'seconds': time.monotonic() - started,
                    'train_loss': {}, 'val_loss': {}, 'active_before': sorted(active), 'stopped': []}
         for key in sorted(active):
             for phase in ('train', 'val'):
                 numerator, denominator = totals[phase][key]
-                metrics[phase + '_loss'][key] = numerator / denominator
+                metrics[phase + '_loss'][key] = float(numerator / denominator)
             value = metrics['val_loss'][key]
             if value < best[key]:
                 best[key], best_epoch[key] = value, epoch + 1
